@@ -1,4 +1,4 @@
-// Tiny static server for local preview: npm start
+// Tiny static server for local preview (npm start) and Node.js hosting
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('../docs', import.meta.url)));
 const port = process.env.PORT || 4321;
+// Hosts such as Hostinger set PORT and need outside access; local preview stays on this computer.
+const host = process.env.PORT ? '0.0.0.0' : '127.0.0.1';
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.pdf': 'application/pdf', '.xml': 'application/xml', '.txt': 'text/plain' };
 
 createServer(async (req, res) => {
@@ -20,4 +22,4 @@ createServer(async (req, res) => {
     res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(await readFile(join(root, '404.html')).catch(() => 'Not found'));
   }
-}).listen(port, '127.0.0.1', () => console.log(`DWD site running at http://localhost:${port}`));
+}).listen(port, host, () => console.log(`DWD site running at http://localhost:${port}`));
