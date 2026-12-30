@@ -1,4 +1,5 @@
 // Generates the finished site in /docs from episodes.json. No dependencies.
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
 const SITE = 'https://podcast.cmcpros.in'; // public address, used for share previews and the sitemap
@@ -20,6 +21,8 @@ const CATS = {
 const out = new URL('../docs/', import.meta.url);
 const episodes = JSON.parse(readFileSync(new URL('./episodes.json', import.meta.url), 'utf8')).sort((a, b) => b.n - a.n);
 const latest = episodes[0];
+// Version tag from the file's content, so browsers fetch a new copy after every change.
+const ver = (f) => `${f}?v=${createHash('md5').update(readFileSync(new URL(f, out))).digest('hex').slice(0, 8)}`;
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const pad = (n) => String(n).padStart(2, '0');
@@ -62,7 +65,7 @@ const layout = ({ root, title, description, path, image, ld, body, cls = '' }) =
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="${root}assets/img/icon.png">
 <link rel="preload" href="${root}assets/fonts/poppins-800.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${root}assets/css/style.css">
+<link rel="stylesheet" href="${root}${ver('assets/css/style.css')}">
 <script>document.documentElement.classList.add('js')</script>
 <script type="application/ld+json">${json(ld)}</script>
 </head>
@@ -116,7 +119,7 @@ ${body}
 <script src="${root}assets/js/gsap.min.js" defer></script>
 <script src="${root}assets/js/ScrollTrigger.min.js" defer></script>
 <script src="${root}assets/js/lenis.min.js" defer></script>
-<script src="${root}assets/js/main.js" defer></script>
+<script src="${root}${ver('assets/js/main.js')}" defer></script>
 </body>
 </html>
 `;
