@@ -35,6 +35,30 @@ const cats = (e) => e.cats.map((c) => esc(CATS[c])).join(', ');
 const icon = (id) => `<svg class="i" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const json = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
 
+// Mega menu under "Episodes": every episode, newest first.
+const mega = (root) => `<div class="mega" id="mega" role="region" aria-label="All episodes">
+    <div class="mega-in">
+      <div class="mega-show">
+        <button class="mega-img" data-play="${latest.n}" aria-label="Play episode ${latest.n}"><span class="dot">${icon('play')}</span></button>
+        <div class="mega-text">
+          <p class="mega-meta">Episode ${latest.n}, ${runtime(latest.sec)}</p>
+          <p class="mega-hook">${hook(latest.hook)}</p>
+          <p class="mega-who">${esc(who(latest))}</p>
+          <p class="mega-act"><button class="btn" data-play="${latest.n}">${icon('play')}Play</button><a class="btn" href="${root}${latest.slug}/">Episode page</a></p>
+        </div>
+      </div>
+      <div class="mega-main">
+        <button class="mega-back">${icon('arrow')}Menu</button>
+        <div class="mega-tabs" role="group" aria-label="Filter episodes by category"><button data-mcat="all" aria-pressed="true">All ${episodes.length}</button>${Object.entries(CATS).filter(([k]) => episodes.some((e) => e.cats.includes(k))).map(([k, v]) => `<button data-mcat="${k}" aria-pressed="false">${esc(v)}</button>`).join('')}</div>
+        <div class="mega-scroll" data-lenis-prevent>
+          <ul class="mega-list"><li class="mega-glide" aria-hidden="true"></li>${episodes.map((e) => `
+            <li class="mi" data-n="${e.n}" data-cats="${e.cats.join(' ')}" data-meta="Episode ${e.n}, ${runtime(e.sec)}" data-hook="${esc(hook(e.hook))}"><button class="mi-play" data-play="${e.n}" aria-label="Play episode ${e.n}"><img data-src="${root}assets/img/ep-${pad(e.n)}-s.webp" width="640" height="360" alt=""><span class="mi-n">${pad(e.n)}</span><span class="mi-dot">${icon('play')}</span></button><a href="${root}${e.slug}/"><strong>${esc(who(e))}</strong><span>${esc(plain(e.hook))}</span></a></li>`).join('')}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>`;
+
 const sprite = `<svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></symbol>
 <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -78,12 +102,13 @@ ${sprite}
 <header class="nav" id="nav">
   <a class="nav-logo" href="${root || './'}" aria-label="Dialogue with Dipeeka, home"><img src="${root}assets/img/logo.webp" width="56" height="56" alt=""></a>
   <nav class="nav-links" id="menu" aria-label="Main">
-    <a href="${root}#episodes">Episodes</a>
+    <span class="has-mega"><a href="${root}#episodes">Episodes</a><button class="mega-btn" aria-label="Show all episodes" aria-expanded="false" aria-controls="mega"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span>
     <a href="${root}#guests">Guests</a>
     <a href="${root}#about">About</a>
     <a href="${root}#listen">Listen</a>
     <a href="${root}#contact">Be a guest</a>
   </nav>
+  ${mega(root)}
   <button class="btn btn-gold nav-cta" data-play="${latest.n}">${icon('play')}Latest episode</button>
   <button class="burger" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span><span></span></button>
 </header>

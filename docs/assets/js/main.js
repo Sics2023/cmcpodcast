@@ -80,6 +80,7 @@
   addEventListener('keydown', (ev) => {
     if (ev.key !== 'Escape') return;
     if (theater.dataset.state === 'open') close();
+    else if (mega.open) { mega.set(false); if (mega.el.contains(document.activeElement) || mega.btn === document.activeElement) mega.btn.focus(); }
     else if (document.body.classList.contains('menu-open')) menu(false);
   });
 
@@ -94,15 +95,115 @@
   };
   paintSaved();
 
+  /* ---------- Mega menu: every episode ---------- */
+  const mega = (() => {
+    const el = $('#mega'), btn = $('.mega-btn'), host = $('.has-mega'), link = $('a', host), glide = $('.mega-glide'), list = $('.mega-list');
+    const show = { img: $('.mega-img'), meta: $('.mega-meta'), hook: $('.mega-hook'), who: $('.mega-who'), text: $('.mega-text') };
+    const mis = $$('.mi', el);
+    const small = matchMedia('(max-width: 900px)');
+    const m = { el, btn, open: false, y: 0 };
+    let timer, pickT, on = null;
+
+    const glideTo = (li) => {
+      glide.style.cssText = `width:${li.offsetWidth}px;height:${li.offsetHeight}px;transform:translate(${li.offsetLeft}px,${li.offsetTop}px);opacity:1`;
+    };
+    const pick = (li) => {
+      if (!li) return;
+      if (!small.matches) glideTo(li);
+      if (li === on) return;
+      if (on) on.classList.remove('on');
+      on = li;
+      li.classList.add('on');
+      if (small.matches) return;
+      const n = li.dataset.n;
+      const im = new Image();
+      im.alt = '';
+      im.src = `${root}assets/img/ep-${n.padStart(2, '0')}.webp`;
+      im.decode().catch(() => {}).then(() => {
+        if (on !== li) return;
+        show.img.insertBefore(im, $('.dot', show.img));
+        const old = $$('img', show.img).slice(0, -1);
+        if (!reduce && old.length) im.animate([{ clipPath: 'inset(0 0 100% 0)', scale: 1.15 }, { clipPath: 'inset(0)', scale: 1 }], { duration: 600, easing: 'cubic-bezier(.16,1,.3,1)' }).finished.catch(() => {}).then(() => old.forEach((o) => o.remove()));
+        else old.forEach((o) => o.remove());
+      });
+      show.img.dataset.play = n;
+      $('.mega-act button').dataset.play = n;
+      $('.mega-act a').href = $('a', li).href;
+      show.img.setAttribute('aria-label', `Play episode ${n}`);
+      show.meta.textContent = li.dataset.meta;
+      show.hook.innerHTML = li.dataset.hook;
+      show.who.textContent = $('strong', li).textContent;
+      if (!reduce) [show.meta, show.hook, show.who].forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 450, delay: i * 40, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }));
+    };
+    const enter = (els) => {
+      if (!reduce) els.forEach((li, i) => li.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 500, delay: 60 + Math.min(i, 24) * 16, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }));
+    };
+    const visible = () => mis.filter((li) => !li.hidden);
+    m.set = (open) => {
+      clearTimeout(timer);
+      if (open === m.open) return;
+      m.open = open;
+      m.y = scrollY;
+      document.body.classList.toggle('mega-open', open);
+      btn.setAttribute('aria-expanded', open);
+      if (!open) return;
+      if (small.matches) $$('img[data-src]', el).forEach((i) => { i.src = i.dataset.src; i.removeAttribute('data-src'); });
+      enter(visible());
+      pick(on && !on.hidden ? on : visible()[0]);
+    };
+    const later = (open, ms) => { clearTimeout(timer); timer = setTimeout(() => m.set(open), ms); };
+
+    // Mouse: open on hover, with a short grace period when leaving.
+    [host, el].forEach((x) => {
+      x.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse' && !small.matches) later(true, x === host ? 90 : 0); });
+      x.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse' && !small.matches) later(false, 260); });
+    });
+    // Touch and phone menu: tapping "Episodes" opens the list.
+    let touch = false;
+    link.addEventListener('pointerdown', (ev) => { touch = ev.pointerType === 'touch'; });
+    link.addEventListener('click', (ev) => {
+      if (small.matches || (touch && !m.open)) { ev.preventDefault(); m.set(true); } else m.set(false);
+    });
+    btn.addEventListener('click', (ev) => {
+      const byKey = ev.detail === 0;
+      m.set(byKey || small.matches ? !m.open : true);
+      if (byKey && m.open) $('.mega-tabs button', el).focus();
+    });
+    $('.mega-back').addEventListener('click', () => { m.set(false); btn.focus({ preventScroll: true }); });
+
+    mis.forEach((li) => {
+      li.addEventListener('pointerenter', () => { clearTimeout(pickT); pickT = setTimeout(() => pick(li), 50); });
+      li.addEventListener('focusin', () => pick(li));
+    });
+    el.addEventListener('pointerleave', () => clearTimeout(pickT));
+    $$('[data-mcat]', el).forEach((b) => b.addEventListener('click', () => {
+      $$('[data-mcat]', el).forEach((x) => x.setAttribute('aria-pressed', x === b));
+      mis.forEach((li) => { li.hidden = b.dataset.mcat !== 'all' && !li.dataset.cats.split(' ').includes(b.dataset.mcat); });
+      list.parentElement.scrollTop = 0;
+      enter(visible());
+      pick(visible()[0]);
+    }));
+    document.addEventListener('click', (ev) => {
+      if (!m.open) return;
+      if (ev.target.closest('.mega [data-play], .mega a')) { m.set(false); if (document.body.classList.contains('menu-open')) menu(false); }
+      else if (!ev.target.closest('.mega, .has-mega, .burger')) m.set(false);
+    }, true);
+    el.addEventListener('focusout', (ev) => { if (!small.matches && ev.relatedTarget && !el.contains(ev.relatedTarget) && !host.contains(ev.relatedTarget)) m.set(false); });
+    addEventListener('scroll', () => { if (m.open && !small.matches && Math.abs(scrollY - m.y) > 90) m.set(false); }, { passive: true });
+    addEventListener('resize', () => { if (m.open) m.set(false); glide.style.opacity = 0; });
+    return m;
+  })();
+
   /* ---------- Menu ---------- */
   const burger = $('.burger');
   const menu = (open) => {
     document.body.classList.toggle('menu-open', open);
     burger.setAttribute('aria-expanded', open);
+    if (!open) mega.set(false);
     if (lenis) open ? lenis.stop() : lenis.start();
   };
   burger.addEventListener('click', () => menu(!document.body.classList.contains('menu-open')));
-  $$('.nav-links a').forEach((a) => a.addEventListener('click', () => menu(false)));
+  $$('.nav-links a').forEach((a) => a.addEventListener('click', (ev) => { if (!ev.defaultPrevented) menu(false); }));
 
   document.addEventListener('click', (ev) => {
     const p = ev.target.closest('[data-play]');
