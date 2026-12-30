@@ -1,6 +1,6 @@
 // Generates the finished site in /docs from episodes.json. No dependencies.
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 
 const SITE = 'https://podcast.cmcpros.in'; // public address, used for share previews and the sitemap
 const PHONE = { href: 'tel:+919678398869', label: '+91 96783 98869' };
@@ -21,6 +21,8 @@ const CATS = {
 const out = new URL('../docs/', import.meta.url);
 const episodes = JSON.parse(readFileSync(new URL('./episodes.json', import.meta.url), 'utf8')).sort((a, b) => b.n - a.n);
 const latest = episodes[0];
+const who = (e) => e.guest || 'Dialogue with Dipeeka';
+const hasCutout = (e) => existsSync(new URL(`assets/img/guest-${pad(e.n)}.webp`, out));
 // Version tag from the file's content, so browsers fetch a new copy after every change.
 const ver = (f) => `${f}?v=${createHash('md5').update(readFileSync(new URL(f, out))).digest('hex').slice(0, 8)}`;
 
@@ -115,7 +117,7 @@ ${body}
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
-<script id="ep-data" type="application/json">${json(episodes.map((e) => ({ n: e.n, yt: e.yt, slug: e.slug, title: e.title, guest: e.guest, hook: plain(e.hook), time: runtime(e.sec) })))}</script>
+<script id="ep-data" type="application/json">${json(episodes.map((e) => ({ n: e.n, yt: e.yt, slug: e.slug, title: e.title, guest: who(e), hook: plain(e.hook), time: runtime(e.sec) })))}</script>
 <script src="${root}assets/js/gsap.min.js" defer></script>
 <script src="${root}assets/js/ScrollTrigger.min.js" defer></script>
 <script src="${root}assets/js/lenis.min.js" defer></script>
@@ -127,7 +129,7 @@ ${body}
 const row = (e, root) => `<li class="row" data-n="${e.n}" data-cats="${e.cats.join(' ')}" data-views="${e.views}" data-search="${esc(`${e.title} ${e.guest} ${e.role} ${cats(e)} episode ${e.n}`.toLowerCase())}">
   <span class="row-n">${pad(e.n)}</span>
   <button class="row-img" data-play="${e.n}" aria-label="Play episode ${e.n}"><img src="${root}assets/img/ep-${pad(e.n)}-s.webp" width="640" height="360" alt="" loading="lazy"><span class="dot">${icon('play')}</span></button>
-  <div class="row-main"><h3><a href="${root}${e.slug}/">${esc(e.title)}</a></h3><p>${esc(e.guest)}</p></div>
+  <div class="row-main"><h3><a href="${root}${e.slug}/">${esc(e.title)}</a></h3><p>${esc(who(e))}</p></div>
   <p class="row-cat">${cats(e)}</p>
   <p class="row-time">${runtime(e.sec)}</p>
   <button class="save" data-save="${e.n}" aria-pressed="false" aria-label="Watch later: episode ${e.n}">${icon('save')}</button>
@@ -143,7 +145,7 @@ const ticks = episodes.map((e, i) => {
 }).join('');
 
 const featured = episodes.filter((e) => e.featured);
-const guestNames = episodes.flatMap((e) => e.guest.split(/, (?!IRS)| & /));
+const guestNames = episodes.filter((e) => e.guest).flatMap((e) => e.guest.split(/, (?!IRS)| & /));
 const totalHours = Math.floor(episodes.reduce((s, e) => s + e.sec, 0) / 3600);
 const manifesto = 'Welcome to DWD — a podcast that uncovers *untold stories,* *powerful voices,* and the *heartbeats* behind movements and ideas that shape our world. Our mission is to create *real conversations* with *real people* — authentic, vulnerable, and *deeply human.*';
 let bold = false;
@@ -162,7 +164,7 @@ const home = `
       <p class="hero-tag">Conversations. Inspiration. <strong>Stories that matter.</strong></p>
       <div class="deck">
         <button class="deck-play" id="deck-play" data-play="${latest.n}" aria-label="Play episode ${latest.n}">${icon('play')}</button>
-        <div class="deck-text" aria-live="polite"><p id="deck-meta">Episode ${latest.n}, ${runtime(latest.sec)}</p><p id="deck-hook">${esc(plain(latest.hook))}</p><p id="deck-guest">${esc(latest.guest)}</p></div>
+        <div class="deck-text" aria-live="polite"><p id="deck-meta">Episode ${latest.n}, ${runtime(latest.sec)}</p><p id="deck-hook">${esc(plain(latest.hook))}</p><p id="deck-guest">${esc(who(latest))}</p></div>
       </div>
     </div>
     <div class="orbit" id="orbit">
@@ -170,7 +172,7 @@ const home = `
       <div class="disc" id="disc"></div>
       <div class="host"><img src="assets/img/host-cut.webp" width="598" height="794" alt="Dipeeka, host of the podcast, in a patterned jacket" fetchpriority="high"></div>
       <svg class="dial" viewBox="0 0 600 600" aria-hidden="true"><circle class="ring" cx="300" cy="300" r="${R}" pathLength="1"/>${ticks}</svg>
-      <div class="knob" id="knob" role="slider" tabindex="0" aria-label="Choose an episode" aria-valuemin="1" aria-valuemax="${episodes.length}" aria-valuenow="${latest.n}" aria-valuetext="Episode ${latest.n}: ${esc(latest.guest)}"></div>
+      <div class="knob" id="knob" role="slider" tabindex="0" aria-label="Choose an episode" aria-valuemin="1" aria-valuemax="${episodes.length}" aria-valuenow="${latest.n}" aria-valuetext="Episode ${latest.n}: ${esc(who(latest))}"></div>
       <p class="dial-hint">Drag the red dot to change episode</p>
     </div>
   </div>
@@ -183,10 +185,10 @@ const home = `
 
 <section class="latest" aria-labelledby="latest-h">
   <div class="wrap latest-head"><h2 id="latest-h" class="h2" data-split>The <b>latest</b> <em>episode</em></h2></div>
-  <button class="stage" data-play="${latest.n}" data-cursor aria-label="Play episode ${latest.n}: ${esc(latest.title)}"><img src="assets/img/ep-${pad(latest.n)}.webp" width="1600" height="900" alt="${esc(latest.guest)} and Dipeeka on the episode ${latest.n} cover" loading="lazy"><span class="dot big">${icon('play')}</span></button>
+  <button class="stage" data-play="${latest.n}" data-cursor aria-label="Play episode ${latest.n}: ${esc(latest.title)}"><img src="assets/img/ep-${pad(latest.n)}.webp" width="1600" height="900" alt="${esc(who(latest))} and Dipeeka on the episode ${latest.n} cover" loading="lazy"><span class="dot big">${icon('play')}</span></button>
   <div class="wrap latest-foot">
     <h3><a href="${latest.slug}/">${esc(latest.title)}</a></h3>
-    <div><p><strong>${esc(latest.guest)}</strong><br>${esc(latest.role)}</p><p>${runtime(latest.sec)}</p></div>
+    <div><p><strong>${esc(who(latest))}</strong><br>${esc(latest.role)}</p><p>${runtime(latest.sec)}</p></div>
   </div>
 </section>
 
@@ -195,7 +197,7 @@ const home = `
   <div class="wrap stack">
   ${featured.map((e, i) => `<article class="card ${i % 2 ? 'dark' : 'gold'}" style="--k:${i}">
     <div class="card-in">
-      <div class="card-text"><p class="card-n">Episode ${e.n}</p><h3 class="hook">${hook(e.hook)}</h3><p class="card-title"><a href="${e.slug}/">${esc(e.title)}</a></p><p class="card-by">${esc(e.guest)}<br><span>${cats(e)}, ${runtime(e.sec)}</span></p></div>
+      <div class="card-text"><p class="card-n">Episode ${e.n}</p><h3 class="hook">${hook(e.hook)}</h3><p class="card-title"><a href="${e.slug}/">${esc(e.title)}</a></p><p class="card-by">${esc(who(e))}<br><span>${cats(e)}, ${runtime(e.sec)}</span></p></div>
       <button class="card-img" data-play="${e.n}" data-cursor aria-label="Play episode ${e.n}"><img src="assets/img/ep-${pad(e.n)}.webp" width="1600" height="900" alt="" loading="lazy"><span class="dot">${icon('play')}</span></button>
     </div>
   </article>`).join('')}
@@ -206,10 +208,10 @@ const home = `
   <div class="guests-pin">
     <div class="wrap guests-head"><h2 id="guests-h" class="h2" data-split>Every <b>guest</b> has a <em>story</em></h2></div>
     <div class="reel" id="reel" tabindex="0" role="region" aria-label="Guests, scroll sideways">
-    ${episodes.map((e, i) => `<button class="cover ${i % 2 ? 'gold' : 'dark'}${e.n === 6 ? ' wide' : ''}" data-play="${e.n}" aria-label="Play episode ${e.n} with ${esc(e.guest)}">
+    ${episodes.map((e, i) => `<button class="cover ${i % 2 ? 'gold' : 'dark'}${e.n === 6 || !hasCutout(e) ? ' wide' : ''}" data-play="${e.n}" aria-label="Play episode ${e.n} with ${esc(who(e))}">
       <span class="hook">${hook(e.hook)}</span>
-      <img class="face f${pad(e.n)}" src="assets/img/guest-${pad(e.n)}.webp" alt="" loading="lazy">
-      <span class="cover-by"><strong>${esc(e.guest)}</strong><span>Episode ${e.n}</span></span>
+      ${hasCutout(e) ? `<img class="face f${pad(e.n)}" src="assets/img/guest-${pad(e.n)}.webp" alt="" loading="lazy">` : `<img class="face still" src="assets/img/ep-${pad(e.n)}.webp" alt="" loading="lazy">`}
+      <span class="cover-by"><strong>${esc(who(e))}</strong><span>Episode ${e.n}</span></span>
       <span class="dot">${icon('play')}</span>
     </button>`).join('')}
     </div>
@@ -289,12 +291,12 @@ episodes.forEach((e, i) => {
   const older = episodes[i + 1];
   const more = [...episodes.filter((x) => x !== e && x.cats.some((c) => e.cats.includes(c))), ...episodes.filter((x) => x !== e)];
   const related = [...new Set(more)].slice(0, 4);
-  const near = (x, label, cls) => (x ? `<a class="near ${cls}" href="${root}${x.slug}/"><span>${label}</span><strong>${esc(plain(x.hook))}</strong><span>${esc(x.guest)}</span></a>` : '<span></span>');
+  const near = (x, label, cls) => (x ? `<a class="near ${cls}" href="${root}${x.slug}/"><span>${label}</span><strong>${esc(plain(x.hook))}</strong><span>${esc(who(x))}</span></a>` : '<span></span>');
   const body = `<article class="ep">
   <div class="wrap ep-head"><p class="ep-n">Episode ${e.n}</p><h1>${esc(e.title)}</h1></div>
-  <div class="wrap"><button class="stage flat" data-play="${e.n}" data-cursor aria-label="Play episode ${e.n}"><img src="${root}assets/img/ep-${pad(e.n)}.webp" width="1600" height="900" alt="Episode ${e.n} cover with ${esc(e.guest)}" fetchpriority="high"><span class="dot big">${icon('play')}</span></button></div>
+  <div class="wrap"><button class="stage flat" data-play="${e.n}" data-cursor aria-label="Play episode ${e.n}"><img src="${root}assets/img/ep-${pad(e.n)}.webp" width="1600" height="900" alt="Episode ${e.n} cover with ${esc(who(e))}" fetchpriority="high"><span class="dot big">${icon('play')}</span></button></div>
   <div class="wrap ep-meta">
-    <div><h2>${e.guest.includes(' & ') ? 'Guests' : 'Guest'}</h2><p><strong>${esc(e.guest)}</strong>${e.role ? `<br>${esc(e.role)}` : ''}</p></div>
+    <div><h2>${e.guest.includes(' & ') ? 'Guests' : 'Guest'}</h2><p><strong>${esc(who(e))}</strong>${e.role ? `<br>${esc(e.role)}` : ''}</p></div>
     <div><h2>Topics</h2><p>${e.cats.map((c) => `<a href="${root}#episodes" data-cat-link="${c}">${esc(CATS[c])}</a>`).join('<br>')}</p></div>
     <div><h2>Length</h2><p>${runtime(e.sec)}</p></div>
     <div class="ep-act"><button class="btn btn-gold" data-play="${e.n}">${icon('play')}Play episode</button><button class="btn btn-line" data-save="${e.n}" aria-pressed="false">${icon('save')}Watch later</button><button class="btn btn-line" data-share>${icon('share')}Share</button></div>
@@ -305,7 +307,7 @@ episodes.forEach((e, i) => {
   mkdirSync(new URL(`${e.slug}/`, out), { recursive: true });
   writeFileSync(new URL(`${e.slug}/index.html`, out), layout({
     root, path: `${e.slug}/`, cls: 'inner', title: `${e.title} | Dialogue with Dipeeka`,
-    description: `Episode ${e.n} of Dialogue with Dipeeka, featuring ${e.guest}${e.role ? `, ${e.role}` : ''}. ${runtime(e.sec)}.`,
+    description: `Episode ${e.n} of Dialogue with Dipeeka, featuring ${who(e)}${e.role ? `, ${e.role}` : ''}. ${runtime(e.sec)}.`,
     image: `https://i.ytimg.com/vi/${e.yt}/maxresdefault.jpg`, body,
     ld: { '@context': 'https://schema.org', '@type': 'PodcastEpisode', episodeNumber: e.n, name: e.title, url: `${SITE}/${e.slug}/`, datePublished: e.date, timeRequired: `PT${Math.round(e.sec / 60)}M`, associatedMedia: { '@type': 'MediaObject', contentUrl: `https://www.youtube.com/watch?v=${e.yt}` }, partOfSeries: { '@type': 'PodcastSeries', name: 'Dialogue with Dipeeka', url: `${SITE}/` } },
   }));

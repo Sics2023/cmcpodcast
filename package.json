@@ -6,6 +6,7 @@
   "description": "Dialogue with Dipeeka podcast website",
   "scripts": {
     "build": "node src/build.mjs",
+    "sync": "node src/sync.mjs && node src/build.mjs",
     "start": "node src/build.mjs && node src/serve.mjs"
   }
 }
