@@ -1,0 +1,11 @@
+{
+  "name": "dwd-podcast",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Dialogue with Dipeeka podcast website",
+  "scripts": {
+    "build": "node src/build.mjs",
+    "start": "node src/build.mjs && node src/serve.mjs"
+  }
+}
